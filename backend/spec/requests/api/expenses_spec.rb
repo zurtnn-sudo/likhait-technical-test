@@ -16,12 +16,39 @@ RSpec.describe "Api::Expenses", type: :request do
       expect(json.length).to eq(2)
     end
 
-    it "returns expenses in descending order by created_at" do
+    it "returns expenses ordered by date descending, newest entry first within the same day" do
       get "/api/expenses"
 
       json = JSON.parse(response.body)
+      # Both expenses share today's date, so the most recently created one wins the tie.
       expect(json.first["id"]).to eq(expense2.id)
       expect(json.last["id"]).to eq(expense1.id)
+    end
+
+    it "sorts by expense date, not by creation time" do
+      # Created last (newest created_at) but dated furthest in the past, so when
+      # ordering by date it must sort to the bottom rather than the top.
+      oldest_dated = Expense.create!(
+        description: "Backdated entry recorded now",
+        amount: 25.00,
+        category: food_category,
+        date: Date.today - 10
+      )
+
+      get "/api/expenses"
+
+      json = JSON.parse(response.body)
+      expect(json.last["id"]).to eq(oldest_dated.id)
+    end
+
+    it "filters by the expense date when year and month are provided" do
+      in_range = Expense.create!(description: "March expense", amount: 10.00, category: food_category, date: Date.new(2026, 3, 15))
+      Expense.create!(description: "April expense", amount: 10.00, category: food_category, date: Date.new(2026, 4, 1))
+
+      get "/api/expenses", params: { year: 2026, month: 3 }
+
+      json = JSON.parse(response.body)
+      expect(json.map { |e| e["id"] }).to contain_exactly(in_range.id)
     end
   end
 
@@ -46,7 +73,7 @@ RSpec.describe "Api::Expenses", type: :request do
         expect(response).to have_http_status(:created)
         json = JSON.parse(response.body)
         expect(json["description"]).to eq("Team Lunch")
-        expect(json["amount"]).to eq("150.5")
+        expect(json["amount"]).to eq(150.5)
       end
     end
 

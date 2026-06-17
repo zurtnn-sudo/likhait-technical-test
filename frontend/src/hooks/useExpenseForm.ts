@@ -47,6 +47,11 @@ export function useExpenseForm({ initialData, onSubmit }: UseExpenseFormProps) {
 
     if (!formData.date) {
       newErrors.date = "Date is required";
+    } else if (formData.date > formatDate(new Date())) {
+      // formData.date is an ISO `YYYY-MM-DD` string, so a lexicographic
+      // comparison against today is also a chronological one and avoids
+      // timezone issues from parsing the value into a Date.
+      newErrors.date = "Date cannot be in the future";
     }
 
     setErrors(newErrors);

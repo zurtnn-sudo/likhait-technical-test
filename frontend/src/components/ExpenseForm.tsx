@@ -7,6 +7,8 @@ import { ExpenseFormData } from "../types";
 import { EXPENSE_CATEGORIES } from "../constants/categories";
 import { TextField, SelectBox, Button } from "../vibes";
 import { useExpenseForm } from "../hooks/useExpenseForm";
+import { formatDate } from "../utils/expenseUtils";
+import { COLORS } from "../constants/colors";
 
 interface ExpenseFormProps {
   initialData?: Partial<ExpenseFormData>;
@@ -38,6 +40,18 @@ export function ExpenseForm({
     gap: "0.5rem",
     marginTop: "0.5rem",
   };
+
+  const dateHintStyle: React.CSSProperties = {
+    fontSize: "0.75rem",
+    color: COLORS.text.secondary,
+    marginTop: "0.5rem",
+    marginBottom: 0,
+  };
+
+  // Expenses record spending that has already happened, so future dates are
+  // not allowed. `today` caps the native date picker; the hook re-validates
+  // on submit in case a future date is typed in manually.
+  const today = formatDate(new Date());
 
   const categoryOptions = EXPENSE_CATEGORIES.map((category) => ({
     value: category,
@@ -79,15 +93,19 @@ export function ExpenseForm({
         required
       />
 
-      <TextField
-        label="Date"
-        type="date"
-        value={formData.date}
-        onChange={(e) => handleChange("date", e.target.value)}
-        error={errors.date}
-        fullWidth
-        required
-      />
+      <div>
+        <TextField
+          label="Date"
+          type="date"
+          value={formData.date}
+          max={today}
+          onChange={(e) => handleChange("date", e.target.value)}
+          error={errors.date}
+          fullWidth
+          required
+        />
+        <p style={dateHintStyle}>Expenses cannot be dated in the future.</p>
+      </div>
 
       <div style={buttonGroupStyle}>
         <Button

@@ -2,9 +2,9 @@
  * Form component for adding/editing expenses
  */
 
-import React from "react";
-import { ExpenseFormData } from "../types";
-import { EXPENSE_CATEGORIES } from "../constants/categories";
+import React, { useEffect, useState } from "react";
+import { Category, ExpenseFormData } from "../types";
+import { fetchCategories } from "../services/api";
 import { TextField, SelectBox, Button } from "../vibes";
 import { useExpenseForm } from "../hooks/useExpenseForm";
 
@@ -27,6 +27,24 @@ export function ExpenseForm({
       onSubmit,
     });
 
+  // Categories are loaded from the API so that any category created through the
+  // "Add Category" feature is immediately available for selection.
+  const [categories, setCategories] = useState<Category[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchCategories()
+      .then((data) => {
+        if (active) setCategories(data);
+      })
+      .catch((error) => {
+        console.error("Error fetching categories:", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const formStyle: React.CSSProperties = {
     display: "flex",
     flexDirection: "column",
@@ -39,10 +57,24 @@ export function ExpenseForm({
     marginTop: "0.5rem",
   };
 
-  const categoryOptions = EXPENSE_CATEGORIES.map((category) => ({
-    value: category,
-    label: category,
+  const categoryOptions = categories.map((category) => ({
+    value: category.name,
+    label: category.name,
   }));
+
+  // In edit mode the selected category is set synchronously while the list
+  // loads asynchronously. Keep the current value as an option until it appears
+  // in the fetched list so the controlled <select> doesn't flicker back to the
+  // "Select..." placeholder (also covers a category that was later removed).
+  if (
+    formData.category &&
+    !categoryOptions.some((option) => option.value === formData.category)
+  ) {
+    categoryOptions.unshift({
+      value: formData.category,
+      label: formData.category,
+    });
+  }
 
   return (
     <form onSubmit={handleSubmit} style={formStyle}>
